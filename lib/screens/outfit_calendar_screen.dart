@@ -1,8 +1,13 @@
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/planner_model.dart';
+import '../models/outfit_model.dart';
+
+import '../providers/planner_provider.dart';
+import '../providers/outfit_provider.dart';
 
 import '../utils/app_colors.dart';
-import 'add_clothing_screen.dart';
 
 class OutfitCalendarScreen extends StatefulWidget {
   const OutfitCalendarScreen({super.key});
@@ -20,9 +25,6 @@ class _OutfitCalendarScreenState
 
   DateTime displayedMonth = DateTime.now();
 
-  // temporary storage for planned outfits
-  final Map<DateTime, List<String>> plannedOutfits = {};
-
   // get a date
   DateTime _dateOnly(DateTime date) {
     return DateTime(date.year, date.month, date.day);
@@ -30,7 +32,9 @@ class _OutfitCalendarScreenState
 
   // check whether a date has planned outfits
   bool _hasPlans(DateTime date) {
-    return plannedOutfits[_dateOnly(date)]?.isNotEmpty ?? false;
+
+    return context.read<PlannerProvider>()
+        .hasPlansOnDate(_dateOnly(date));
   }
 
   final List<String> months = [
@@ -73,127 +77,158 @@ class _OutfitCalendarScreenState
     });
   }
 
-  // add new outfit
+  // add saved outfit to the selected calendar date
   void _addOutfitPlan() {
 
-    final TextEditingController controller =
-        TextEditingController();
+    // retrieve saved outfits
+    final outfitProvider = context.read<OutfitProvider>();
 
-    showDialog(
-      context: context,
+    final availableOutfits = outfitProvider.outfits;
 
-      builder: (dialogContext) {
+    if (availableOutfits.isEmpty) {
 
-        return AlertDialog(
-          backgroundColor: AppColors.background,
-
-          title: const Text(
-            'Add Outfit Plan',
-            style: TextStyle(
-              color: AppColors.darkBrown,
-              fontWeight: FontWeight.bold,
-            ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No saved outfits available. Create an outfit first.',
           ),
+        ),
+      );
 
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+      return;
+    }
 
-              Text(
-                'Date: ${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
-                style: const TextStyle(
-                  color: AppColors.secondaryText,
-                ),
-              ),
+    showModalBottomSheet<OutfitModel>(
+      context: context,
+      backgroundColor: AppColors.white,
 
-              const SizedBox(height: 15),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(22),
+        ),
+      ),
 
-              TextField(
-                controller: controller,
+      builder: (sheetContext) {
 
-                decoration: InputDecoration(
-                  hintText: 'Enter outfit name',
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
 
-                  filled: true,
-                  fillColor: AppColors.white,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
 
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
+                const Text(
+                  'Select an Outfit',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.darkBrown,
                   ),
                 ),
-              ),
-            ],
-          ),
 
-          actions: [
+                const SizedBox(height: 6),
 
-            TextButton(
-              onPressed: () {
-                controller.dispose();
-                Navigator.pop(dialogContext);
-              },
-
-              child: const Text(
-                'Cancel',
-                style: TextStyle(
-                  color: AppColors.secondaryText,
+                Text(
+                  'Schedule for ${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.secondaryText,
+                  ),
                 ),
-              ),
+
+                const SizedBox(height: 15),
+
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+
+                    itemCount: availableOutfits.length,
+
+                    separatorBuilder: (context, index) {
+                      return const Divider();
+                    },
+
+                    itemBuilder: (context, index) {
+
+                      final outfit = availableOutfits[index];
+
+                      return ListTile(
+
+                        leading: CircleAvatar(
+                          backgroundColor: AppColors.lightBeige,
+                          child: const Icon(
+                            Icons.checkroom,
+                            color: AppColors.darkBrown,
+                          ),
+                        ),
+
+                        title: Text(
+                          outfit.name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.darkBrown,
+                          ),
+                        ),
+
+                        subtitle: Text(
+                          '${outfit.clothingIds.length} clothing items',
+                        ),
+
+                        trailing: const Icon(
+                          Icons.add_circle_outline,
+                          color: AppColors.accent,
+                        ),
+
+                        onTap: () {
+                          Navigator.pop(sheetContext, outfit);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
-
-            ElevatedButton(
-              onPressed: () {
-
-                final outfitName = controller.text.trim();
-
-                if (outfitName.isEmpty) {
-                  return;
-                }
-
-                setState(() {
-
-                  final date = _dateOnly(selectedDate);
-
-                  plannedOutfits.putIfAbsent(
-                    date,
-                    () => [],
-                  );
-
-                  plannedOutfits[date]!.add(outfitName);
-                });
-
-                controller.dispose();
-                Navigator.pop(dialogContext);
-              },
-
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.darkBrown,
-                foregroundColor: AppColors.white,
-              ),
-
-              child: const Text('Add'),
-            ),
-          ],
+          ),
         );
       },
-    );
+    ).then((selectedOutfit) {
+
+      if (selectedOutfit == null || !mounted) {
+        return;
+      }
+
+      // create a new scheduled plan
+      final newPlan = PlannerModel(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        outfitId: selectedOutfit.id,
+        scheduledDate: _dateOnly(selectedDate),
+      );
+
+      // save through PlannerProvider
+      context.read<PlannerProvider>().addPlan(newPlan);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${selectedOutfit.name} added to your planner!',
+          ),
+        ),
+      );
+    });
   }
 
-  // delete outfit
-  void _deleteOutfit(String outfitName) {
+  // delete a scheduled outfit
+  void _deleteOutfit(PlannerModel plan) {
 
-    setState(() {
+    context.read<PlannerProvider>().deletePlan(plan.id);
 
-      final date = _dateOnly(selectedDate);
-
-      plannedOutfits[date]?.remove(outfitName);
-
-      if (plannedOutfits[date]?.isEmpty ?? false) {
-        plannedOutfits.remove(date);
-      }
-    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Outfit removed from planner.'),
+      ),
+    );
   }
 
   @override
@@ -216,8 +251,14 @@ class _OutfitCalendarScreenState
 
     final totalCells = 42;
 
+    // automatic calendar updates
+    final plannerProvider = context.watch<PlannerProvider>();
+
+    // saved outfit details
+    final outfitProvider = context.watch<OutfitProvider>();
+
     final selectedPlans =
-        plannedOutfits[_dateOnly(selectedDate)] ?? [];
+        plannerProvider.getPlansForDate(selectedDate);
 
     return Scaffold(
 
@@ -514,7 +555,12 @@ class _OutfitCalendarScreenState
 
               else
 
-                ...selectedPlans.map((outfit) {
+                ...selectedPlans.map((plan) {
+
+                  // Retrieve the actual saved outfit.
+                  final outfit = outfitProvider.getOutfitById(
+                    plan.outfitId,
+                  );
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 10),
@@ -537,18 +583,35 @@ class _OutfitCalendarScreenState
                         const SizedBox(width: 12),
 
                         Expanded(
-                          child: Text(
-                            outfit,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.darkBrown,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+
+                              Text(
+                                outfit?.name ?? 'Outfit unavailable',
+
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.darkBrown,
+                                ),
+                              ),
+
+                              if (outfit != null)
+                                Text(
+                                  '${outfit.clothingIds.length} clothing items',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.secondaryText,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
 
+                        // remove scheduled outfit
                         IconButton(
                           onPressed: () {
-                            _deleteOutfit(outfit);
+                            _deleteOutfit(plan);
                           },
 
                           icon: const Icon(
@@ -562,42 +625,24 @@ class _OutfitCalendarScreenState
                 }),
 
               const SizedBox(height: 20),
-
-              // add outfit button
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-
-                child: ElevatedButton.icon(
-
-                  onPressed: _addOutfitPlan,
-
-                  icon: const Icon(Icons.add),
-
-                  label: const Text(
-                    'Add Outfit Plan',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.darkBrown,
-                    foregroundColor: AppColors.white,
-
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
             ],
           ),
         ),
-      ),
+
+            ),
+            // button to add an outfit to the planner
+            floatingActionButton: FloatingActionButton.extended(
+
+              onPressed: _addOutfitPlan,
+
+              backgroundColor: AppColors.darkBrown,
+              foregroundColor: AppColors.white,
+
+              icon: const Icon(Icons.add),
+
+              label: const Text('Add Outfit Plan'),
+            ),
+            
     );
   }
 }

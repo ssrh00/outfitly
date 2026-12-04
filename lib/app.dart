@@ -2,7 +2,6 @@
 import 'package:flutter/material.dart';
 import 'package:outfitly/screens/main_nav.dart';
 
-import 'screens/home_screen.dart';
 import 'utils/app_theme.dart';
 
 class OutfitlyApp extends StatelessWidget {

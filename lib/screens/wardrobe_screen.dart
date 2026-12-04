@@ -1,6 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/clothing_model.dart';
+import '../providers/clothing_provider.dart';
 import '../utils/app_colors.dart';
 import 'add_clothing_screen.dart';
 
@@ -13,11 +16,9 @@ class WardrobeScreen extends StatefulWidget {
 
 class _WardrobeScreenState extends State<WardrobeScreen> {
 
-  // clothing search bar
   final TextEditingController searchController =
       TextEditingController();
 
-  // clothing categories
   final List<String> categories = [
     'All',
     'Tops',
@@ -27,12 +28,9 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     'Accessories',
   ];
 
-  // selected category.
   String selectedCategory = 'All';
 
   String searchQuery = '';
-
-  final List<Map<String, String>> clothingItems = [];
 
   @override
   void dispose() {
@@ -43,17 +41,21 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
   @override
   Widget build(BuildContext context) {
 
-    // filter clothing based on category and search
-    final filteredItems = clothingItems.where((item) {
+    final clothingProvider = context.watch<ClothingProvider>();
+
+    final clothingItems = clothingProvider.clothingItems;
+
+    final List<ClothingModel> filteredItems =
+        clothingItems.where((item) {
 
       final matchesCategory =
           selectedCategory == 'All' ||
-          item['category'] == selectedCategory;
+          item.category == selectedCategory;
 
       final matchesSearch =
-          item['name']!
-              .toLowerCase()
-              .contains(searchQuery.toLowerCase());
+          item.name.toLowerCase().contains(
+            searchQuery.toLowerCase(),
+          );
 
       return matchesCategory && matchesSearch;
 
@@ -98,7 +100,6 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
                     ],
                   ),
 
-                  // total clothing count
                   Container(
                     padding: const EdgeInsets.all(12),
 
@@ -109,6 +110,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
 
                     child: Column(
                       children: [
+
                         const Icon(
                           Icons.checkroom,
                           color: AppColors.darkBrown,
@@ -117,7 +119,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
                         const SizedBox(height: 4),
 
                         Text(
-                          '${clothingItems.length} Items',
+                          '${clothingProvider.totalClothing} Items',
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -143,6 +145,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
 
                 decoration: InputDecoration(
                   hintText: 'Search your clothes...',
+
                   hintStyle: const TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 13,
@@ -156,6 +159,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
                   suffixIcon: searchQuery.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.close),
+
                           onPressed: () {
                             searchController.clear();
 
@@ -271,8 +275,11 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
 
               Expanded(
                 child: filteredItems.isEmpty
-                    ? _buildEmptyState()
+                    ? _buildEmptyState(
+                        clothingItems.isEmpty,
+                      )
                     : GridView.builder(
+
                         itemCount: filteredItems.length,
 
                         gridDelegate:
@@ -284,43 +291,10 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
                         ),
 
                         itemBuilder: (context, index) {
+
                           final item = filteredItems[index];
 
-                          return Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.white,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.checkroom,
-                                  size: 45,
-                                  color: AppColors.accent,
-                                ),
-
-                                const SizedBox(height: 10),
-
-                                Text(
-                                  item['name']!,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.darkBrown,
-                                  ),
-                                ),
-
-                                Text(
-                                  item['category']!,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.secondaryText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
+                          return _buildClothingCard(item);
                         },
                       ),
               ),
@@ -337,10 +311,10 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => const AddClothingScreen(),
+              builder: (context) =>
+                  const AddClothingScreen(),
             ),
           );
-
         },
 
         backgroundColor: AppColors.darkBrown,
@@ -353,7 +327,170 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildClothingCard(ClothingModel item) {
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+
+          const Icon(
+            Icons.checkroom,
+            size: 45,
+            color: AppColors.accent,
+          ),
+
+          const SizedBox(height: 10),
+
+          // clothing name
+          Text(
+            item.name,
+
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.darkBrown,
+            ),
+          ),
+
+          const SizedBox(height: 4),
+
+          // clothing category
+          Text(
+            item.category,
+
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText,
+            ),
+          ),
+
+          const SizedBox(height: 4),
+
+          // clothing colour & style
+          Text(
+            '${item.colour} • ${item.style}',
+
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+
+            style: const TextStyle(
+              fontSize: 10,
+              color: AppColors.secondaryText,
+            ),
+          ),
+
+          const SizedBox(height: 5),
+
+          // fav & delete button
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+
+              // fav button
+              IconButton(
+                visualDensity: VisualDensity.compact,
+
+                icon: Icon(
+                  item.isFavourite
+                      ? Icons.favorite
+                      : Icons.favorite_border,
+
+                  color: item.isFavourite
+                      ? Colors.redAccent
+                      : AppColors.secondaryText,
+
+                  size: 20,
+                ),
+
+                onPressed: () {
+                  context.read<ClothingProvider>()
+                      .toggleFavourite(item.id);
+                },
+              ),
+
+              // delete button
+              IconButton(
+                visualDensity: VisualDensity.compact,
+
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: Colors.redAccent,
+                  size: 20,
+                ),
+
+                onPressed: () {
+                  _confirmDelete(item);
+                },
+              ),
+            ],
+          ),
+                  ],
+                ),
+              );
+            }
+
+  void _confirmDelete(ClothingModel item) {
+
+    showDialog(
+      context: context,
+
+      builder: (dialogContext) {
+
+        return AlertDialog(
+          title: const Text('Delete Clothing?'),
+
+          content: Text(
+            'Are you sure you want to delete "${item.name}"?',
+          ),
+
+          actions: [
+
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+
+              child: const Text('Cancel'),
+            ),
+
+            TextButton(
+              onPressed: () {
+
+                // delete clothing through Provider
+                context.read<ClothingProvider>()
+                    .deleteClothing(item.id);
+
+                Navigator.pop(dialogContext);
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Clothing deleted successfully.'),
+                  ),
+                );
+              },
+
+              child: const Text(
+                'Delete',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildEmptyState(bool isWardrobeEmpty) {
 
     return Center(
       child: Column(
@@ -377,9 +514,12 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
 
           const SizedBox(height: 20),
 
-          const Text(
-            'Your wardrobe is empty',
-            style: TextStyle(
+          Text(
+            isWardrobeEmpty
+                ? 'Your wardrobe is empty'
+                : 'No clothing found',
+
+            style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
               color: AppColors.darkBrown,
@@ -388,11 +528,15 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
 
           const SizedBox(height: 8),
 
-          const Text(
-            'Start adding your favourite clothes\n'
-            'to build your digital wardrobe.',
+          Text(
+            isWardrobeEmpty
+                ? 'Start adding your favourite clothes\n'
+                    'to build your digital wardrobe.'
+                : 'Try another search or select a different category.',
+
             textAlign: TextAlign.center,
-            style: TextStyle(
+
+            style: const TextStyle(
               fontSize: 13,
               color: AppColors.secondaryText,
             ),

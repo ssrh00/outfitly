@@ -43,6 +43,7 @@ class _MainNavigationState extends State<MainNavigation> {
       const OutfitCalendarScreen(),
 
       const FavouritesScreen(),
+
     ];
 
     return Scaffold(

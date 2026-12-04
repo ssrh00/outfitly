@@ -1,6 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/clothing_model.dart';
+import '../providers/clothing_provider.dart';
 import '../utils/app_colors.dart';
 
 class AddClothingScreen extends StatefulWidget {
@@ -15,11 +18,9 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
 
   final _formKey = GlobalKey<FormState>();
 
-  // for clothing name
   final TextEditingController nameController =
       TextEditingController();
 
-  // clothing categories
   final List<String> categories = [
     'Tops',
     'Bottoms',
@@ -28,7 +29,6 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
     'Accessories',
   ];
 
-  // clothing colours
   final List<String> colours = [
     'Black',
     'White',
@@ -42,7 +42,6 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
     'Other',
   ];
 
-  // clothing styles
   final List<String> styles = [
     'Casual',
     'Formal',
@@ -59,6 +58,42 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
   void dispose() {
     nameController.dispose();
     super.dispose();
+  }
+
+  // save clothing information (provider)
+  void _saveClothing() {
+
+    // Check whether all required fields are completed.
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    // create new clothing
+    final newClothing = ClothingModel(
+
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+
+      name: nameController.text.trim(),
+
+      category: selectedCategory!,
+
+      colour: selectedColour!,
+
+      style: selectedStyle!,
+
+      imagePath: null,
+    );
+
+    context.read<ClothingProvider>().addClothing(newClothing);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Clothing added successfully!'),
+        backgroundColor: Colors.green,
+      ),
+    );
+
+    Navigator.pop(context);
   }
 
   @override
@@ -112,15 +147,8 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
 
                 const SizedBox(height: 25),
 
-                // image upload
-                const Text(
-                  'Clothing Picture',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.darkBrown,
-                  ),
-                ),
+                // clothing picture section
+                _buildLabel('Clothing Picture'),
 
                 const SizedBox(height: 12),
 
@@ -183,6 +211,7 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
 
                 const SizedBox(height: 25),
 
+                // clothing name
                 _buildLabel('Clothing Name'),
 
                 const SizedBox(height: 10),
@@ -206,12 +235,13 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
 
                 const SizedBox(height: 20),
 
+                // category
                 _buildLabel('Category'),
 
                 const SizedBox(height: 10),
 
                 DropdownButtonFormField<String>(
-                  value: selectedCategory,
+                  initialValue: selectedCategory,
 
                   decoration: _inputDecoration(
                     'Select clothing category',
@@ -242,12 +272,13 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
 
                 const SizedBox(height: 20),
 
+                // color
                 _buildLabel('Colour'),
 
                 const SizedBox(height: 10),
 
                 DropdownButtonFormField<String>(
-                  value: selectedColour,
+                  initialValue: selectedColour,
 
                   decoration: _inputDecoration(
                     'Select clothing colour',
@@ -278,13 +309,13 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
 
                 const SizedBox(height: 20),
 
-                // style selection.
+                // style
                 _buildLabel('Style'),
 
                 const SizedBox(height: 10),
 
                 DropdownButtonFormField<String>(
-                  value: selectedStyle,
+                  initialValue: selectedStyle,
 
                   decoration: _inputDecoration(
                     'Select clothing style',
@@ -321,19 +352,8 @@ class _AddClothingScreenState extends State<AddClothingScreen> {
                   height: 55,
 
                   child: ElevatedButton(
-                    onPressed: () {
 
-                      if (_formKey.currentState!.validate()) {
-
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Details completed! Database integration is next.',
-                            ),
-                          ),
-                        );
-                      }
-                    },
+                    onPressed: _saveClothing,
 
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.darkBrown,

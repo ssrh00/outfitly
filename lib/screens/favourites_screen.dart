@@ -1,6 +1,10 @@
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/clothing_model.dart';
+import '../models/outfit_model.dart';
+import '../providers/clothing_provider.dart';
+import '../providers/outfit_provider.dart';
 import '../utils/app_colors.dart';
 
 class FavouritesScreen extends StatefulWidget {
@@ -15,20 +19,27 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
 
   String selectedCategory = 'Clothing';
 
-  // temp fav data (outfits, clothing)
-  final List<Map<String, String>> favouriteClothing = [];
-  final List<Map<String, String>> favouriteOutfits = [];
-
   @override
   Widget build(BuildContext context) {
 
+    final clothingProvider = context.watch<ClothingProvider>();
+    final outfitProvider = context.watch<OutfitProvider>();
+
+    // retrieve favourite clothing and outfits
+    final List<ClothingModel> favouriteClothing =
+        clothingProvider.favouriteClothing;
+
+    final List<OutfitModel> favouriteOutfits =
+        outfitProvider.favouriteOutfits;
+
+    // calc total favourites
     final int totalFavourites =
         favouriteClothing.length + favouriteOutfits.length;
 
-    final List<Map<String, String>> currentItems =
+    final int currentItemsCount =
         selectedCategory == 'Clothing'
-            ? favouriteClothing
-            : favouriteOutfits;
+            ? favouriteClothing.length
+            : favouriteOutfits.length;
 
     return Scaffold(
 
@@ -192,7 +203,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   ),
 
                   Text(
-                    '${currentItems.length} items',
+                    '$currentItemsCount items',
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.secondaryText,
@@ -204,10 +215,11 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
               const SizedBox(height: 15),
 
               Expanded(
-                child: currentItems.isEmpty
+                child: currentItemsCount == 0
                     ? _buildEmptyState()
                     : GridView.builder(
-                        itemCount: currentItems.length,
+
+                        itemCount: currentItemsCount,
 
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
@@ -219,48 +231,16 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
 
                         itemBuilder: (context, index) {
 
-                          final item = currentItems[index];
+                          if (selectedCategory == 'Clothing') {
 
-                          return Container(
-                            padding: const EdgeInsets.all(15),
+                            final item = favouriteClothing[index];
 
-                            decoration: BoxDecoration(
-                              color: AppColors.white,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
+                            return _buildClothingFavouriteCard(item);
+                          }
 
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
+                          final outfit = favouriteOutfits[index];
 
-                                const Icon(
-                                  Icons.checkroom_outlined,
-                                  size: 45,
-                                  color: AppColors.accent,
-                                ),
-
-                                const SizedBox(height: 12),
-
-                                Text(
-                                  item['name'] ?? '',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.darkBrown,
-                                  ),
-                                ),
-
-                                const SizedBox(height: 5),
-
-                                Text(
-                                  item['category'] ?? '',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.secondaryText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
+                          return _buildOutfitFavouriteCard(outfit);
                         },
                       ),
               ),
@@ -309,6 +289,128 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           fontSize: 13,
           fontWeight: FontWeight.bold,
         ),
+      ),
+    );
+  }
+
+  // fav clothing card
+  Widget _buildClothingFavouriteCard(ClothingModel item) {
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+
+          const Icon(
+            Icons.checkroom_outlined,
+            size: 45,
+            color: AppColors.accent,
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(
+            item.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.darkBrown,
+            ),
+          ),
+
+          const SizedBox(height: 5),
+
+          Text(
+            item.category,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText,
+            ),
+          ),
+
+          //rRemove from fav
+          IconButton(
+            onPressed: () {
+              context.read<ClothingProvider>()
+                  .toggleFavourite(item.id);
+            },
+
+            icon: const Icon(
+              Icons.favorite,
+              color: Colors.redAccent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // fav outfit card
+  Widget _buildOutfitFavouriteCard(OutfitModel outfit) {
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+
+          const Icon(
+            Icons.style_outlined,
+            size: 45,
+            color: AppColors.accent,
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(
+            outfit.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.darkBrown,
+            ),
+          ),
+
+          const SizedBox(height: 5),
+
+          Text(
+            '${outfit.clothingIds.length} clothing items',
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText,
+            ),
+          ),
+
+          // remove from fav
+          IconButton(
+            onPressed: () {
+              context.read<OutfitProvider>()
+                  .toggleFavourite(outfit.id);
+            },
+
+            icon: const Icon(
+              Icons.favorite,
+              color: Colors.redAccent,
+            ),
+          ),
+        ],
       ),
     );
   }

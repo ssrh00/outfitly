@@ -1,6 +1,11 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/clothing_model.dart';
+import '../models/outfit_model.dart';
+import '../providers/clothing_provider.dart';
+import '../providers/outfit_provider.dart';
 import '../utils/app_colors.dart';
 
 class CreateOutfitScreen extends StatefulWidget {
@@ -13,17 +18,15 @@ class CreateOutfitScreen extends StatefulWidget {
 
 class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
 
-  // outfit name
   final TextEditingController outfitNameController =
       TextEditingController();
 
-  // categories
-  final List<String> categories = [
-    'Top',
-    'Bottom',
-    'Shoes',
-    'Outerwear',
-  ];
+  final Map<String, String> categories = {
+    'Top': 'Tops',
+    'Bottom': 'Bottoms',
+    'Shoes': 'Shoes',
+    'Outerwear': 'Outerwear',
+  };
 
   final Map<String, String?> selectedItems = {
     'Top': null,
@@ -38,8 +41,223 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
     super.dispose();
   }
 
+  void _selectClothing(String category) {
+
+    // get available clothing from ClothingProvider
+    final clothingProvider = context.read<ClothingProvider>();
+
+    final wardrobeCategory = categories[category]!;
+
+    final availableItems =
+        clothingProvider.getByCategory(wardrobeCategory);
+
+    if (availableItems.isEmpty) {
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'No $wardrobeCategory available. Add clothing to your wardrobe first.',
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    showModalBottomSheet<ClothingModel>(
+      context: context,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(22),
+        ),
+      ),
+
+      builder: (sheetContext) {
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+
+                const Text(
+                  'Select Clothing',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.darkBrown,
+                  ),
+                ),
+
+                const SizedBox(height: 5),
+
+                Text(
+                  'Choose your $category.',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.secondaryText,
+                  ),
+                ),
+
+                const SizedBox(height: 15),
+
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: availableItems.length,
+
+                    separatorBuilder: (context, index) {
+                      return const Divider();
+                    },
+
+                    itemBuilder: (context, index) {
+
+                      final item = availableItems[index];
+
+                      return ListTile(
+
+                        leading: CircleAvatar(
+                          backgroundColor: AppColors.lightBeige,
+                          child: const Icon(
+                            Icons.checkroom,
+                            color: AppColors.darkBrown,
+                          ),
+                        ),
+
+                        title: Text(
+                          item.name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        subtitle: Text(
+                          '${item.colour} • ${item.style}',
+                        ),
+
+                        trailing: const Icon(
+                          Icons.add_circle_outline,
+                          color: AppColors.darkBrown,
+                        ),
+
+                        onTap: () {
+                          Navigator.pop(sheetContext, item);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ).then((selectedClothing) {
+
+      if (selectedClothing != null && mounted) {
+
+        setState(() {
+          selectedItems[category] = selectedClothing.id;
+        });
+      }
+    });
+  }
+
+  ClothingModel? _getSelectedClothing(
+    String category,
+    List<ClothingModel> clothingItems,
+  ) {
+
+    final selectedId = selectedItems[category];
+
+    if (selectedId == null) {
+      return null;
+    }
+
+    try {
+      return clothingItems.firstWhere(
+        (item) => item.id == selectedId,
+      );
+    } catch (e) {
+      return null;
+    }
+  }
+
+  void _saveOutfit() {
+
+    final outfitName = outfitNameController.text.trim();
+
+    if (outfitName.isEmpty) {
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter an outfit name.'),
+        ),
+      );
+
+      return;
+    }
+
+    final hasSelectedClothing = selectedItems.values.any(
+      (item) => item != null,
+    );
+
+    if (!hasSelectedClothing) {
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select at least one clothing item.'),
+        ),
+      );
+
+      return;
+    }
+
+    final selectedClothingIds = <String, String>{};
+
+    selectedItems.forEach((category, id) {
+
+      if (id != null) {
+        selectedClothingIds[category] = id;
+      }
+    });
+
+    final newOutfit = OutfitModel(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: outfitName,
+      clothingIds: selectedClothingIds,
+      createdAt: DateTime.now(),
+    );
+
+    // save outfit through OutfitProvider
+    context.read<OutfitProvider>().addOutfit(newOutfit);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Outfit saved successfully!'),
+        backgroundColor: Colors.green,
+      ),
+    );
+
+    setState(() {
+
+      outfitNameController.clear();
+
+      selectedItems.updateAll(
+        (category, id) => null,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+
+    final clothingItems =
+        context.watch<ClothingProvider>().clothingItems;
 
     return Scaffold(
 
@@ -81,7 +299,6 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
 
               const SizedBox(height: 25),
 
-              // outfit name
               const Text(
                 'Outfit Name',
                 style: TextStyle(
@@ -98,6 +315,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
 
                 decoration: InputDecoration(
                   hintText: 'e.g. Casual Weekend Look',
+
                   prefixIcon: const Icon(
                     Icons.edit_outlined,
                     color: AppColors.accent,
@@ -115,7 +333,6 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
 
               const SizedBox(height: 25),
 
-              // outfit preview
               const Text(
                 'Outfit Preview',
                 style: TextStyle(
@@ -139,32 +356,94 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                 child: Column(
                   children: [
 
-                    const Icon(
-                      Icons.checkroom_outlined,
-                      size: 65,
-                      color: AppColors.accent,
-                    ),
+                    if (selectedItems.values.every(
+                      (item) => item == null,
+                    )) ...[
 
-                    const SizedBox(height: 12),
-
-                    const Text(
-                      'Your outfit will appear here',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.darkBrown,
+                      const Icon(
+                        Icons.checkroom_outlined,
+                        size: 65,
+                        color: AppColors.accent,
                       ),
-                    ),
 
-                    const SizedBox(height: 5),
+                      const SizedBox(height: 12),
 
-                    const Text(
-                      'Select clothing pieces to build your look.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.secondaryText,
+                      const Text(
+                        'Your outfit will appear here',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.darkBrown,
+                        ),
                       ),
-                    ),
+
+                      const SizedBox(height: 5),
+
+                      const Text(
+                        'Select clothing pieces to build your look.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.secondaryText,
+                        ),
+                      ),
+
+                    ] else ...[
+
+                      Text(
+                        outfitNameController.text.isEmpty
+                            ? 'Your Selected Outfit'
+                            : outfitNameController.text,
+
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: AppColors.darkBrown,
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      ...categories.keys.map((category) {
+
+                        final selectedItem =
+                            _getSelectedClothing(
+                          category,
+                          clothingItems,
+                        );
+
+                        if (selectedItem == null) {
+                          return const SizedBox.shrink();
+                        }
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 5,
+                          ),
+
+                          child: Row(
+                            children: [
+
+                              Icon(
+                                _getCategoryIcon(category),
+                                color: AppColors.accent,
+                              ),
+
+                              const SizedBox(width: 10),
+
+                              Expanded(
+                                child: Text(
+                                  selectedItem.name,
+                                  style: const TextStyle(
+                                    color: AppColors.darkBrown,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
                   ],
                 ),
               ),
@@ -182,9 +461,13 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
 
               const SizedBox(height: 15),
 
-              ...categories.map((category) {
+              ...categories.keys.map((category) {
 
-                final selectedItem = selectedItems[category];
+                final selectedItem =
+                    _getSelectedClothing(
+                  category,
+                  clothingItems,
+                );
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
@@ -231,7 +514,9 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                             const SizedBox(height: 4),
 
                             Text(
-                              selectedItem ?? 'No item selected',
+                              selectedItem?.name ??
+                                  'No item selected',
+
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.secondaryText,
@@ -240,23 +525,16 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
                           ],
                         ),
                       ),
-
-                      // button
-                      IconButton(
+                     IconButton(
                         onPressed: () {
-
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Your $category collection will be connected later.',
-                              ),
-                            ),
-                          );
-
+                          _selectClothing(category);
                         },
 
-                        icon: const Icon(
-                          Icons.add_circle_outline,
+                        icon: Icon(
+                          selectedItem == null
+                              ? Icons.add_circle_outline
+                              : Icons.edit_outlined,
+
                           color: AppColors.darkBrown,
                         ),
                       ),
@@ -274,29 +552,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
 
                 child: ElevatedButton.icon(
 
-                  onPressed: () {
-
-                    if (outfitNameController.text.trim().isEmpty) {
-
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Please enter an outfit name.',
-                          ),
-                        ),
-                      );
-
-                      return;
-                    }
-
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Outfit details completed! Saving will be implemented later.',
-                        ),
-                      ),
-                    );
-                  },
+                  onPressed: _saveOutfit,
 
                   icon: const Icon(Icons.save_outlined),
 
@@ -330,6 +586,7 @@ class _CreateOutfitScreenState extends State<CreateOutfitScreen> {
   IconData _getCategoryIcon(String category) {
 
     switch (category) {
+
       case 'Top':
         return Icons.checkroom;
 

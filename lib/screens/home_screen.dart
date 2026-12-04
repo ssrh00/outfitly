@@ -1,7 +1,11 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../utils/app_colors.dart';
+import 'profile_screen.dart';
+import '../providers/clothing_provider.dart';
+
 
 class HomeScreen extends StatefulWidget {
 
@@ -21,9 +25,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
 
+    // listen to ClothingProvider
+    // dashboard updates whenever clothing data changes
+    final clothingProvider = context.watch<ClothingProvider>();
+
+    // get the total number of clothing
+    final totalClothing = clothingProvider.totalClothing;
+
     return Scaffold(
 
-      // main dashb
+      // main dashboard
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -62,13 +73,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
 
-                  // Profile icon.
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: AppColors.lightBeige,
-                    child: Icon(
-                      Icons.person_outline,
-                      color: AppColors.darkBrown,
+                  // profile pic
+                  GestureDetector(
+                    onTap: () {
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const ProfileScreen(),
+                        ),
+                      );
+
+                    },
+
+                    child: CircleAvatar(
+                      radius: 24,
+                      backgroundColor: AppColors.lightBeige,
+                      child: Icon(
+                        Icons.person_outline,
+                        color: AppColors.darkBrown,
+                      ),
                     ),
                   ),
                 ],
@@ -104,7 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: _buildStatCard(
                       'Clothing',
-                      '0',
+                      totalClothing.toString(),
                       Icons.checkroom,
                     ),
                   ),
